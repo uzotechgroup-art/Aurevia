@@ -1,0 +1,25 @@
+@import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=Inter:wght@400;500;600;700&display=swap');
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+:root { --navy: 216 58% 13%; --gold: 40 51% 65%; --ink: 216 45% 16%; --muted: 214 12% 42%; --paper: 0 0% 100%; --line: 214 19% 89%; --cream: 42 33% 96%; --danger: 0 65% 38%; --success: 154 52% 27%; }
+body { margin: 0; background: hsl(var(--paper)); color: hsl(var(--ink)); font-family: Inter, sans-serif; -webkit-font-smoothing: antialiased; }
+* { box-sizing: border-box; }
+button, a, input, select, textarea { -webkit-tap-highlight-color: transparent; }
+button, a { transition: opacity .2s, transform .2s; }
+button:hover:not(:disabled), a:hover { opacity: .85; }
+button:disabled { cursor: not-allowed; opacity: .5; }
+input:disabled, select:disabled, textarea:disabled { background: hsl(var(--cream)); color: hsl(var(--muted)); }
+input[aria-invalid="true"], textarea[aria-invalid="true"] { border-color: hsl(var(--danger)); }
+button:active:not(:disabled) { transform: translateY(1px); }
+.field:focus { border-color: hsl(var(--navy)); }
+body { font-size: 16px; line-height: 1.6; }
+:focus-visible { outline: 3px solid hsl(var(--gold)); outline-offset: 4px; }
+@layer components {
+ .page-width { @apply mx-auto max-w-[1320px] px-6 lg:px-12; }
+ .eyebrow { @apply text-xs font-semibold uppercase tracking-[0.2em]; }
+ .button-primary { @apply inline-flex min-h-12 items-center justify-center gap-3 rounded px-6 py-3 text-sm font-semibold bg-gold text-navy hover:-translate-y-0.5 disabled:opacity-50 disabled:transform-none; }
+ .button-secondary { @apply inline-flex min-h-12 items-center justify-center gap-3 rounded border border-line px-6 py-3 text-sm font-semibold; }
+ .field { @apply w-full rounded border border-line bg-paper p-3 text-base; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; scroll-behavior: auto !important; } }

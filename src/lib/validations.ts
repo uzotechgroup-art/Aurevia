@@ -1,0 +1,16 @@
+import { z } from 'zod';
+export const applicationSchema = z.object({ fullName: z.string().trim().min(3,'Enter your full legal name.').max(100), phone: z.string().max(30).default(''), email: z.string().trim().email('Enter a valid email address.'), accountType: z.enum(['Personal Checking','Personal Savings','Business Banking']), terms: z.boolean().refine(value=>value,'Accept the applicable terms to continue.') });
+export type ApplicationInput = z.infer<typeof applicationSchema>;
+export const inquirySchema = z.object({ name:z.string().trim().min(2,'Enter your name.'), email:z.string().email('Enter a valid email.'), category:z.string().min(1,'Select a category.'), message:z.string().trim().min(10,'Write at least 10 characters.').max(2000) });
+export type InquiryInput = z.infer<typeof inquirySchema>;
+export const passwordSchema = z.string().min(12, 'Use at least 12 characters.').max(128).regex(/[A-Z]/, 'Include an uppercase letter.').regex(/[a-z]/, 'Include a lowercase letter.').regex(/[0-9]/, 'Include a number.');
+export const registrationSchema = z.object({ fullName: z.string().trim().min(3).max(100), email: z.string().trim().email(), password: passwordSchema, confirmPassword: z.string(), terms: z.boolean().refine(Boolean, 'Accept the terms to continue.') }).refine(value => value.password === value.confirmPassword, { message: 'Passwords must match.', path: ['confirmPassword'] });
+export type RegistrationInput = z.infer<typeof registrationSchema>;
+export const loginSchema = z.object({ email: z.string().trim().email(), password: z.string().min(1, 'Enter your password.') });
+export const otpSchema = z.object({ token: z.string().regex(/^\d{4}$/, 'Enter the four-digit email code.') });
+export const mfaSchema = z.object({ code: z.string().regex(/^\d{6}$/, 'Enter the six-digit authenticator code.') });
+export const transferSchema = z.object({ source: z.string().uuid('Select an account.'), destination: z.string().trim().min(4), amount: z.string().regex(/^\d+(\.\d{1,2})?$/, 'Use at most two decimal places.'), description: z.string().max(140).default(''), confirmed: z.boolean().refine(Boolean, 'Confirm the transfer details.') });
+export const beneficiarySchema = z.object({ name: z.string().trim().min(2).max(100), destination: z.string().trim().min(4).max(100), bank: z.string().max(100), currency: z.enum(['USD','EUR','GBP']) });
+export const ticketSchema = z.object({ subject: z.string().trim().min(5).max(150), category: z.string().min(1), body: z.string().trim().min(10).max(4000) });
+export const profileSchema = z.object({ name: z.string().trim().min(3).max(100), phone: z.string().max(30) });
+export const resetSchema = z.object({ password: passwordSchema, confirmPassword: z.string() }).refine(v => v.password === v.confirmPassword, { message: 'Passwords must match.', path: ['confirmPassword'] });

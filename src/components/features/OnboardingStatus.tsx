@@ -1,0 +1,10 @@
+import { Link } from 'react-router-dom';
+import { FileCheck2, ArrowRight } from 'lucide-react';
+import { useBankingTable } from '@/hooks/useBanking';
+import type { Application,ApplicationEvent } from '@/types/banking';
+import { dateTime,label } from '@/lib/format';
+import QueryState from '@/components/features/QueryState';
+export default function OnboardingStatus(){
+ const applications=useBankingTable<Application>('applications');const events=useBankingTable<ApplicationEvent>('application_events');const application=applications.data?.[0];
+ return <QueryState loading={applications.isPending} error={applications.error}><section className="rounded-lg border border-line bg-paper p-7"><FileCheck2 className="text-navy" size={28}/><h2 className="mt-4 text-xl font-semibold">{application?'Your account application':'Let’s get your account ready'}</h2><p className="mt-3 leading-7 text-muted">{application?`Application: ${label(application.status)}. Identity verification: ${label(application.kyc_status)}.`:'Your customer login is active. Submit your application next. A financial account is opened only after independent identity checks and authorized compliance approval.'}</p>{(!application||application.status==='information_required')&&<Link to="/apply" className="button-primary mt-5">{application?'Update application':'Complete onboarding'}<ArrowRight size={17}/></Link>}{application&&<><p className="mt-3 break-all text-xs text-muted">Reference: {application.id}</p><Link to="/bank/accounts" className="button-secondary mt-5">View identity verification and review history</Link></>}{events.error&&<QueryState error={events.error}/>}<ol className="mt-5 space-y-4">{events.data?.slice(0,3).map(event=><li key={event.id} className="border-l-2 border-line pl-4"><p className="text-sm font-semibold">{label(event.action)}</p><p className="mt-1 text-sm leading-6 text-muted">{event.comment}</p><time className="text-xs text-muted">{dateTime(event.created_at)}</time></li>)}</ol></section></QueryState>;
+}

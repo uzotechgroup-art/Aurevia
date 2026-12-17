@@ -1,0 +1,16 @@
+import { Link } from 'react-router-dom';
+import { useQuery,useMutation } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import { useAuth } from '@/hooks/useAuth';
+import { useBankingTable } from '@/hooks/useBanking';
+import type { SecurityEvent } from '@/types/banking';
+import { dateTime,label } from '@/lib/format';
+import PageHeading from '@/components/features/PageHeading';
+import QueryState from '@/components/features/QueryState';
+import ResetPasswordForm from '@/components/forms/ResetPasswordForm';
+import MfaSettings from '@/components/features/MfaSettings';
+export default function Security(){
+ const {user,service,sessionVersion}=useAuth();const assurance=useQuery({queryKey:['assurance',user?.id,sessionVersion],queryFn:()=>service.assurance()});const events=useBankingTable<SecurityEvent>('security_events');
+ const logout=useMutation({mutationFn:()=>service.logout(true),onSuccess:()=>toast.success('All refresh sessions revoked. Existing access tokens remain valid until their configured expiry.'),onError:(e:Error)=>toast.error(e.message)});
+ return <><PageHeading title="Protect your peace of mind" description="Manage two-factor authentication, passwords, and your recorded account activity."/><div className="grid gap-6 xl:grid-cols-2"><section className="rounded-lg bg-navy p-8 text-paper"><p className="eyebrow text-gold">SECURITY AT THE FOUNDATION</p><h2 className="mt-4 text-2xl font-semibold">Two-factor authentication</h2><QueryState error={assurance.error}><p className="mt-4 leading-8 text-paper/80">{assurance.data?.nextLevel==='aal2'?'An authenticator is enrolled.':'Add an authenticator to protect outgoing transfers and sensitive access.'} Current session assurance: {assurance.data?.currentLevel||'Checking'}.</p></QueryState><Link to="/mfa" state={{from:'/bank/security'}} className="button-primary mt-6">Set up or verify authenticator</Link><p className="mt-6 text-sm leading-7 text-paper/80">This browser signs out after 15 minutes of inactivity. Access token expiry and authentication rate limits are enforced by the backend configuration.</p><button disabled={logout.isPending} className="button-secondary mt-5 border-paper/30" onClick={()=>logout.mutate()}>Sign out all devices</button></section><section className="rounded-lg border border-line bg-paper p-7"><h2 className="mb-5 text-xl font-semibold">Change your password</h2><ResetPasswordForm/></section></div><MfaSettings/><section className="mt-7 rounded-lg border border-line bg-paper p-6"><h2 className="text-xl font-semibold">Recorded security activity</h2><p className="mt-2 text-sm text-muted">Application-reported device events. Authoritative authentication logs are maintained by the backend.</p><QueryState loading={events.isPending} error={events.error}>{events.data?.map(e=><div key={e.id} className="border-b border-line py-4"><div className="flex flex-wrap justify-between gap-3"><h3 className="font-semibold">{label(e.event)}</h3><time className="text-sm text-muted">{dateTime(e.created_at)}</time></div><p className="mt-2 break-all text-sm text-muted">{e.device}</p></div>)}{!events.data?.length&&<p className="mt-5 text-muted">No activity recorded yet.</p>}</QueryState></section></>;
+}

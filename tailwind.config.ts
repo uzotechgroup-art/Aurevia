@@ -1,0 +1,2 @@
+import type { Config } from 'tailwindcss';
+export default { content: ['./index.html', './src/**/*.{ts,tsx}'], theme: { extend: { colors: { navy: 'hsl(var(--navy))', gold: 'hsl(var(--gold))', ink: 'hsl(var(--ink))', muted: 'hsl(var(--muted))', paper: 'hsl(var(--paper))', line: 'hsl(var(--line))', cream: 'hsl(var(--cream))', danger: 'hsl(var(--danger))', success: 'hsl(var(--success))' }, fontFamily: { sans: ['Inter', 'sans-serif'], display: ['DM Serif Display', 'serif'] } } }, plugins: [] } satisfies Config;
