@@ -1,5 +1,29 @@
 import { Link } from 'react-router-dom';
-interface BrandProps { light?: boolean }
+
+interface BrandProps {
+  light?: boolean;
+}
+
 export default function Brand({ light = false }: BrandProps) {
- return <Link to="/" aria-label="Aurevia home" className={`flex items-center gap-3 ${light ? 'text-paper' : 'text-navy'}`}><span className="flex h-11 w-11 items-center justify-center border border-gold font-display text-[34px] leading-none text-gold">A<span className="-ml-2 mt-2 text-xl">/</span></span><span><span className="block text-[23px] font-semibold leading-6 tracking-[.17em]">AUREVIA</span><span className="block pt-1 text-[9px] font-semibold tracking-[.29em]">NATIONAL BANK</span></span></Link>;
+  return (
+    <Link
+      to="/"
+      aria-label="Aurevia Swiss Private Bank home"
+      className={`inline-flex items-center gap-3 ${light ? 'text-paper' : 'text-[#111827]'}`}
+    >
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border-2 border-[#B08D3C] bg-[#0B1C14] shadow-sm">
+        <span className="flex h-9 w-9 items-center justify-center rounded-full border border-[#B08D3C]/40 font-serif text-xl font-semibold text-[#D4AF37]">
+          A
+        </span>
+      </span>
+      <span className="flex flex-col">
+        <span className="font-serif text-[20px] font-semibold leading-none tracking-[0.18em]">
+          AUREVIA
+        </span>
+        <span className="mt-1.5 text-[8.5px] font-semibold uppercase tracking-[0.26em] text-[#B08D3C]">
+          SWISS PRIVATE BANK
+        </span>
+      </span>
+    </Link>
+  );
 }
