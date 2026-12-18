@@ -241,9 +241,9 @@ export default function TransferForm({ accounts }: TransferFormProps) {
       </label>
       {errors.confirmed && <p className="text-sm text-danger">{errors.confirmed.message}</p>}
 
-<button disabled={mutation.isPending || !accounts.some((a) => a.status === 'active')} className="button-primary w-full">
-{mutation.isPending ? 'Processing securely…' : 'Confirm transfer'}
-
-
-);
+      <button type="submit" disabled={mutation.isPending || !accounts.some((a) => a.status === 'active')} className="button-primary w-full">
+        {mutation.isPending ? 'Processing securely…' : 'Confirm transfer'}
+      </button>
+    </form>
+  );
 }
