@@ -32,7 +32,6 @@ export default function Footer() {
               links: [
                 ['About Us', '/about'],
                 ['Digital Banking', '/services/digital-banking'],
-                ['Staff Portal', '/admin'],
               ],
             },
           ].map((group) => (
