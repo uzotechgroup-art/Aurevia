@@ -22,11 +22,12 @@ export default function Dashboard() {
   const [frozen, setFrozen] = useState(false);
 
   const first = accounts.data?.[0];
+  const currency = first?.currency || 'USD';
   const holder = profiles.data?.find((p) => p.user_id === user?.id)?.full_name || user?.username || 'Dawn McConnell';
   const month = new Date();
   month.setDate(1);
   month.setHours(0, 0, 0, 0);
-  const monthly = tx.data?.filter((t) => new Date(t.created_at) >= month && t.currency === (first?.currency || 'USD')) ?? [];
+  const monthly = tx.data?.filter((t) => new Date(t.created_at) >= month && t.currency === currency) ?? [];
   const income = monthly.reduce((sum, t) => sum + Number(t.credit_minor), 0);
   const expenditure = monthly.reduce((sum, t) => sum + Number(t.debit_minor), 0);
 
@@ -36,19 +37,26 @@ export default function Dashboard() {
       <QueryState loading={accounts.isPending} error={accounts.error}>
         <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
           {first ? <AccountCard featured account={first} /> : <OnboardingStatus />}
-          <section className="rounded-lg border border-line bg-paper p-7">
-            <p className="eyebrow text-muted">THIS MONTH · {first?.currency || 'USD'}</p>
+          <section className="rounded-lg border border-line bg-paper p-6 sm:p-7">
+            <p className="eyebrow text-muted">THIS MONTH · {currency}</p>
             <h2 className="mt-3 text-xl font-semibold">Your money in motion</h2>
-            <div className="mt-7 grid grid-cols-2 gap-5">
-              {[{ title: 'Income', amount: income, Icon: ArrowDownLeft }, { title: 'Expenditure', amount: expenditure, Icon: ArrowUpRight }].map(({ title, amount, Icon }) => (
-                <div key={title}>
-                  <Icon size={22} className="text-navy" />
-                  <p className="mt-3 text-sm text-muted">{title}</p>
-                  <p className="mt-2 text-2xl font-semibold">{money(amount, first?.currency)}</p>
+            <div className="mt-6 grid grid-cols-1 gap-5 sm:grid-cols-2">
+              {[
+                { title: 'Income', amount: income, Icon: ArrowDownLeft, tone: 'text-emerald-700' },
+                { title: 'Expenditure', amount: expenditure, Icon: ArrowUpRight, tone: 'text-navy' },
+              ].map(({ title, amount, Icon, tone }) => (
+                <div key={title} className="min-w-0 rounded-md border border-line/70 bg-cream/30 p-4">
+                  <div className="flex items-center justify-between">
+                    <p className="text-sm text-muted">{title}</p>
+                    <Icon size={20} className={tone} />
+                  </div>
+                  <p className="mt-2 truncate text-xl font-semibold tabular-nums sm:text-2xl" title={money(amount, currency)}>
+                    {money(amount, currency)}
+                  </p>
                 </div>
               ))}
             </div>
-            <p className="mt-7 text-sm leading-7 text-muted">Calculated from posted USD entries. Pending requests do not change your ledger balance.</p>
+            <p className="mt-6 text-sm leading-7 text-muted">Calculated from posted {currency} entries. Pending requests do not change your ledger balance.</p>
             <Link to="/bank/security" className="mt-6 flex min-h-11 items-center gap-3 border-t border-line pt-4 text-sm font-semibold">
               <ShieldCheck size={19} />Review your security settings<ArrowRight size={17} />
             </Link>
