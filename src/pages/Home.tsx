@@ -7,13 +7,13 @@ import {
   Check,
   ChevronDown,
   ChevronUp,
-  ArrowLeft,
-  ArrowRight,
   UserPlus,
   Wallet,
   Box,
 } from 'lucide-react';
 import Hero from '@/components/features/Hero';
+import LoanCalculator from '@/components/features/LoanCalculator';
+import TestimonialsCarousel from '@/components/features/TestimonialsCarousel';
 
 const SERVICES = [
   {
@@ -43,21 +43,6 @@ const REASONS = [
   { title: 'Live customer support when you need it', desc: 'Real people, real solutions — available when you need them.' },
 ];
 
-const TESTIMONIALS = [
-  {
-    name: 'Arturo Robinson',
-    role: 'Construction Worker',
-    quote: "I'm on site most days, so I need banking that just works. Transfers are quick, the app is simple, and when I called with a question a real person sorted it out the same day. Aurevia makes it easy.",
-    initials: 'AR',
-  },
-  {
-    name: 'Elena Vance-Laurent',
-    role: 'Businesswoman',
-    quote: 'Managing USD settlements across Zurich, New York, and London used to take days. With Aurevia Swiss Private Bank, wire execution and treasury reporting happen in real time.',
-    initials: 'EV',
-  },
-];
-
 const FAQS = [
   {
     q: 'How do I open an account with Aurevia Swiss Private Bank?',
@@ -80,53 +65,6 @@ const FAQS = [
     a: 'Existing private and corporate clients can invite qualified peers to Aurevia Swiss Private Bank and earn preferential wire perks and USD account credits upon activation.',
   },
 ];
-
-function TestimonialsSection() {
-  const [slide, setSlide] = useState(0);
-  const review = TESTIMONIALS[slide];
-
-  return (
-    <section className="page-width py-16 text-center">
-      <span className="inline-block rounded-full bg-[#F5ECCD] px-4 py-1 text-xs font-semibold text-[#8A6D24]">
-        Testimonials
-      </span>
-      <h2 className="mt-3 text-2xl font-bold text-ink sm:text-3xl">
-        Trustworthy Feedback From Our Customers
-      </h2>
-      <div className="mx-auto mt-8 max-w-xl overflow-hidden rounded-2xl border border-line bg-paper shadow-sm">
-        <div className="p-8 text-left">
-          <p className="font-serif text-5xl leading-none text-[#F2D5B8]">“</p>
-          <p className="mt-2 text-sm leading-7 text-muted">{review.quote}</p>
-        </div>
-        <div className="bg-[#EC9644] px-6 py-7 text-center text-ink">
-          <div className="mx-auto -mt-12 mb-3 flex h-14 w-14 items-center justify-center rounded-full border-4 border-paper bg-[#1B4D2E] text-sm font-bold text-white shadow">
-            {review.initials}
-          </div>
-          <p className="text-base font-bold">{review.name}</p>
-          <p className="mt-0.5 text-xs font-medium text-ink/80">{review.role}</p>
-        </div>
-      </div>
-      <div className="mt-6 flex items-center justify-center gap-3">
-        <button
-          type="button"
-          aria-label="Previous testimonial"
-          onClick={() => setSlide((s) => (s === 0 ? TESTIMONIALS.length - 1 : s - 1))}
-          className="flex h-11 w-11 items-center justify-center rounded-full border border-line bg-paper text-ink shadow-sm"
-        >
-          <ArrowLeft size={17} />
-        </button>
-        <button
-          type="button"
-          aria-label="Next testimonial"
-          onClick={() => setSlide((s) => (s === TESTIMONIALS.length - 1 ? 0 : s + 1))}
-          className="flex h-11 w-11 items-center justify-center rounded-full border border-line bg-paper text-ink shadow-sm"
-        >
-          <ArrowRight size={17} />
-        </button>
-      </div>
-    </section>
-  );
-}
 
 function FaqSection() {
   const [openFaq, setOpenFaq] = useState(0);
@@ -171,6 +109,7 @@ export default function Home() {
   return (
     <div className="bg-cream text-ink">
       <Hero />
+      <LoanCalculator />
 
       <section className="bg-[#1B4D2E] py-16">
         <div className="page-width grid gap-6 md:grid-cols-3">
@@ -225,16 +164,14 @@ export default function Home() {
               Why Choose Us
             </span>
             <h2 className="mt-4 text-3xl font-bold">Explore Why You Will Choose Us.</h2>
-            <div className="mt-6 space-y-5">
+            <div className="mt-8 space-y-6 border-l-2 border-dashed border-white/30 pl-6">
               {REASONS.map((item) => (
-                <div key={item.title} className="flex items-start gap-4">
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-paper/15 text-paper">
-                    <Check size={20} aria-hidden="true" />
+                <div key={item.title} className="relative">
+                  <span className="absolute -left-[35px] top-0.5 flex h-6 w-6 items-center justify-center rounded-full bg-white text-[#1B4D2E]">
+                    <Check size={14} strokeWidth={3} />
                   </span>
-                  <div>
-                    <h3 className="font-semibold">{item.title}</h3>
-                    <p className="mt-1 text-sm leading-7 text-paper/85">{item.desc}</p>
-                  </div>
+                  <h3 className="text-base font-bold">{item.title}</h3>
+                  <p className="mt-1 text-sm text-white/80">{item.desc}</p>
                 </div>
               ))}
             </div>
@@ -242,21 +179,26 @@ export default function Home() {
         </div>
       </section>
 
-      <TestimonialsSection />
+      <TestimonialsCarousel />
       <FaqSection />
 
-      <section className="bg-navy py-16 text-paper">
-        <div className="page-width flex flex-col items-start justify-between gap-8 lg:flex-row lg:items-center">
-          <div className="max-w-2xl">
-            <h2 className="text-2xl font-bold sm:text-3xl">Secure, seamless, and designed for you</h2>
-            <p className="mt-4 leading-7 text-paper/85">
-              Liberate your time and focus on what matters most. Join Aurevia Swiss Private Bank today and experience the future of intelligent USD banking.
-            </p>
+      <section className="page-width pb-20 pt-6">
+        <div className="mx-auto max-w-2xl rounded-2xl bg-[#1F5C36] p-8 text-white shadow-lg sm:p-10">
+          <h2 className="text-2xl font-bold leading-snug sm:text-3xl">
+            secure, seamless, and designed for you
+          </h2>
+          <p className="mt-4 text-sm leading-7 text-white/85">
+            Liberate your time and focus on what matters most. Join Aurevia Swiss Private Bank today and experience the future of intelligent USD banking.
+          </p>
+          <div className="mt-7 text-center sm:text-left">
+            <Link
+              to="/register"
+              className="inline-flex min-h-12 items-center justify-center gap-2.5 rounded-full bg-[#B08D3C] px-7 py-3 text-sm font-semibold text-white shadow-sm hover:bg-[#9C7B32]"
+            >
+              <UserPlus size={17} />
+              Join Us
+            </Link>
           </div>
-          <Link to="/register" className="button-primary shrink-0">
-            <UserPlus size={20} aria-hidden="true" />
-            Join Us
-          </Link>
         </div>
       </section>
     </div>
