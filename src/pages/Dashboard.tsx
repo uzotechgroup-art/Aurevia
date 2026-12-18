@@ -192,12 +192,27 @@ export default function Dashboard() {
             </div>
             <Link to="/bank/transactions" className="inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-navy">
               View all<ArrowRight size={16} />
-<RecentActivityCard items={tx.data || []} hideBalance={hideBalance} />
-Your updates
-All updates
-<UpdatesCard items={notifications.data || []} />
-
-
-
-);
+            </Link>
+          </div>
+          <QueryState loading={tx.isPending} error={tx.error}>
+            <RecentActivityCard items={tx.data || []} hideBalance={hideBalance} />
+          </QueryState>
+        </section>
+        <section className="min-w-0 rounded-lg border border-line bg-paper p-6">
+          <div className="flex items-center justify-between gap-3 border-b border-line pb-4">
+            <div className="flex items-center gap-2.5">
+              <Bell size={20} className="text-navy" />
+              <h2 className="text-xl font-semibold">Your updates</h2>
+            </div>
+            <Link to="/bank/notifications" className="inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-navy">
+              All updates<ArrowRight size={16} />
+            </Link>
+          </div>
+          <QueryState loading={notifications.isPending} error={notifications.error}>
+            <UpdatesCard items={notifications.data || []} />
+          </QueryState>
+        </section>
+      </div>
+    </div>
+  );
 }
