@@ -213,60 +213,75 @@ export default function Transactions() {
               <select
                 id="receiptSelect"
                 className="field"
-value={receiptTx?.id || ''}
-onChange={(e) => setSelectedReceiptId(e.target.value)}
->
-{filtered.map((tx) => (
+                value={receiptTx?.id || ''}
+                onChange={(e) => setSelectedReceiptId(e.target.value)}
+              >
+                {filtered.map((tx) => (
+                  <option key={tx.id} value={tx.id}>
+                    {tx.reference} — {tx.description} ({tx.credit_minor > 0 ? '+' : '-'}
+                    {money(tx.credit_minor > 0 ? tx.credit_minor : tx.debit_minor, 'USD')})
+                  </option>
+                ))}
+              </select>
+            </div>
+            <button
+              type="button"
+              onClick={() => receiptTx && printReceipt(receiptTx)}
+              disabled={!receiptTx}
+              className="button-secondary shrink-0"
+            >
+              <Printer size={18} aria-hidden="true" />
+              Print / Save Receipt PDF
+            </button>
+          </section>
+        )}
 
-{tx.reference} — {tx.description} (
-{tx.credit_minor > 0
-? +${money(tx.credit_minor, 'USD')}
-: -${money(tx.debit_minor, 'USD')}}
-)
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <p className="text-sm text-muted" role="status">
+            {filtered.length} matching posted USD records
+          </p>
+          <div className="flex flex-wrap gap-3">
+            <button
+              type="button"
+              className="button-secondary bg-paper"
+              disabled={!selected || query.isPending}
+              onClick={() => selected && downloadCsv(filtered, selected)}
+            >
+              <FileSpreadsheet size={18} aria-hidden="true" />
+              Export CSV
+            </button>
+            <button
+              type="button"
+              className="button-primary"
+              disabled={!selected || query.isPending || downloading}
+              onClick={exportStatement}
+            >
+              <FileText size={18} aria-hidden="true" />
+              {downloading ? 'Generating statement…' : 'Download Statement PDF'}
+            </button>
+          </div>
+        </div>
 
-))}
-
-
-<button
-type="button"
-onClick={() => receiptTx && printReceipt(receiptTx)}
-className="button-primary shrink-0"
->
-
-Print / Save Receipt PDF
-
-)}
-{filtered.length} matching posted USD records
-<button
-className="button-secondary bg-paper"
-disabled={!selected || query.isPending}
-onClick={() => selected && downloadCsv(filtered, selected)}
->
-
-Export CSV
-
-<button
-className="button-primary"
-disabled={!selected || query.isPending || downloading}
-onClick={exportStatement}
->
-
-{downloading ? 'Generating statement…' : 'Download Statement PDF'}
-
-
-<TransactionTable transactions={filtered.slice(page * 25, (page + 1) * 25)} />
-<button className="button-secondary" disabled={page === 0} onClick={() => setPage(page - 1)}>
-Previous
-
-<button
-className="button-secondary"
-disabled={(page + 1) * 25 >= filtered.length}
-onClick={() => setPage(page + 1)}
->
-Next
-
-
-
-
-);
+        <TransactionTable transactions={filtered.slice(page * 25, (page + 1) * 25)} />
+        <nav aria-label="Transaction pagination" className="flex flex-wrap justify-between gap-3">
+          <button
+            type="button"
+            className="button-secondary"
+            disabled={page === 0}
+            onClick={() => setPage(page - 1)}
+          >
+            Previous
+          </button>
+          <button
+            type="button"
+            className="button-secondary"
+            disabled={(page + 1) * 25 >= filtered.length}
+            onClick={() => setPage(page + 1)}
+          >
+            Next
+          </button>
+        </nav>
+      </QueryState>
+    </div>
+  );
 }
