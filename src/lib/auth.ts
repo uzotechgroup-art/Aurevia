@@ -51,22 +51,45 @@ export const authService = {
     check(error);
   },
   async assurance() {
-    return { currentLevel: 'aal2' as const, nextLevel: 'aal2' as const, currentAuthenticationMethods: [] };
+    const { data, error } = await getSupabaseClient().auth.mfa.getAuthenticatorAssuranceLevel();
+    check(error);
+    return data!;
   },
   async factors() {
-    return { all: [], totp: [], phone: [] };
+    const { data, error } = await getSupabaseClient().auth.mfa.listFactors();
+    check(error);
+    return data!;
   },
   async enroll() {
-    return {
-      id: 'local-bypass-factor',
-      type: 'totp' as const,
-      totp: { qr_code: '', secret: 'BYPASS', uri: '' },
-    };
+    const client = getSupabaseClient();
+    // Clean up any unverified TOTP factors so re-opening setup doesn't throw a duplicate name error
+    const { data: existing } = await client.auth.mfa.listFactors();
+    const unverified = existing?.all.filter((f) => f.factor_type === 'totp' && f.status === 'unverified') ?? [];
+    for (const factor of unverified) {
+      await client.auth.mfa.unenroll({ factorId: factor.id });
+    }
+
+    const { data, error } = await client.auth.mfa.enroll({
+      factorType: 'totp',
+      friendlyName: 'Aurevia Authenticator',
+    });
+    check(error);
+    return data!;
   },
-  async verify(_factorId: string, _code: string) {
-    return;
+  async verify(factorId: string, code: string) {
+    const client = getSupabaseClient();
+    const { data: challenge, error: challengeError } = await client.auth.mfa.challenge({ factorId });
+    check(challengeError);
+
+    const { error: verifyError } = await client.auth.mfa.verify({
+      factorId,
+      challengeId: challenge!.id,
+      code: code.trim(),
+    });
+    check(verifyError);
   },
-  async unenroll(_factorId: string) {
-    return;
+  async unenroll(factorId: string) {
+    const { error } = await getSupabaseClient().auth.mfa.unenroll({ factorId });
+    check(error);
   },
 };
