@@ -14,7 +14,6 @@ import {
   Box,
 } from 'lucide-react';
 import Hero from '@/components/features/Hero';
-import LoanCalculator from '@/components/features/LoanCalculator';
 
 const SERVICES = [
   {
@@ -172,7 +171,6 @@ export default function Home() {
   return (
     <div className="bg-cream text-ink">
       <Hero />
-      <LoanCalculator />
 
       <section className="bg-[#1B4D2E] py-16">
         <div className="page-width grid gap-6 md:grid-cols-3">
@@ -227,18 +225,40 @@ export default function Home() {
               Why Choose Us
             </span>
             <h2 className="mt-4 text-3xl font-bold">Explore Why You Will Choose Us.</h2>
-{REASONS.map((item) => (
+            <div className="mt-6 space-y-5">
+              {REASONS.map((item) => (
+                <div key={item.title} className="flex items-start gap-4">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-paper/15 text-paper">
+                    <Check size={20} aria-hidden="true" />
+                  </span>
+                  <div>
+                    <h3 className="font-semibold">{item.title}</h3>
+                    <p className="mt-1 text-sm leading-7 text-paper/85">{item.desc}</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </section>
 
+      <TestimonialsSection />
+      <FaqSection />
 
-
-
-{item.title}
-{item.desc}
-))}
-
-
-secure, seamless, and designed for you
-Liberate your time and focus on what matters most. Join Aurevia Swiss Private Bank today and experience the future of intelligent USD banking.
-Join Us
-);
+      <section className="bg-navy py-16 text-paper">
+        <div className="page-width flex flex-col items-start justify-between gap-8 lg:flex-row lg:items-center">
+          <div className="max-w-2xl">
+            <h2 className="text-2xl font-bold sm:text-3xl">Secure, seamless, and designed for you</h2>
+            <p className="mt-4 leading-7 text-paper/85">
+              Liberate your time and focus on what matters most. Join Aurevia Swiss Private Bank today and experience the future of intelligent USD banking.
+            </p>
+          </div>
+          <Link to="/register" className="button-primary shrink-0">
+            <UserPlus size={20} aria-hidden="true" />
+            Join Us
+          </Link>
+        </div>
+      </section>
+    </div>
+  );
 }
