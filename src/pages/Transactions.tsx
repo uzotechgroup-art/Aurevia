@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react';
 import { toast } from 'sonner';
+import { Printer, FileSpreadsheet, FileText } from 'lucide-react';
 import { useAccounts, useTransactions, useBankingTable } from '@/hooks/useBanking';
 import { useAuth } from '@/hooks/useAuth';
 import type { CustomerProfile, Transaction } from '@/types/banking';
@@ -62,10 +63,10 @@ export default function Transactions() {
 
   const printReceipt = (tx: Transaction) => {
     const holderName =
-      profiles.data?.find((p) => p.user_id === user?.id)?.full_name || user?.username || 'Dawn McConnell';
+      profiles.data?.find((p) => p.user_id === user?.id)?.full_name || user?.username || 'Client';
     const isCredit = tx.credit_minor > 0;
-    const amountStr = money(isCredit ? tx.credit_minor : tx.debit_minor, tx.currency);
-    const balStr = money(tx.balance_minor, tx.currency);
+    const amountStr = money(isCredit ? tx.credit_minor : tx.debit_minor, 'USD');
+    const balStr = money(tx.balance_minor, 'USD');
 
     const win = window.open('', '_blank', 'width=720,height=840');
     if (!win) {
@@ -74,11 +75,11 @@ export default function Transactions() {
     }
 
     const html = [
-      '<html><head><title>Aurevia Bank Advice - ' + tx.reference + '</title>',
-      '<style>body{font-family:sans-serif;color:#0f172a;padding:40px}.header{border-bottom:2px solid #0f172a;padding-bottom:16px;display:flex;justify-content:space-between;align-items:center}.brand{font-size:22px;font-weight:700}.badge{background:#dcfce7;color:#166534;padding:4px 12px;border-radius:999px;font-size:12px;font-weight:600}.amount-box{margin:28px 0;padding:20px;background:#f8fafc;border:1px solid #e2e8f0;border-radius:8px}.amount-label{font-size:12px;text-transform:uppercase;color:#64748b}.amount-val{font-size:32px;font-weight:700;margin-top:6px}table{width:100%;border-collapse:collapse;margin-top:16px}td{padding:12px 0;border-bottom:1px solid #e2e8f0;font-size:14px}td.label{color:#64748b;width:40%}td.val{font-weight:600;text-align:right}.footer{margin-top:36px;font-size:12px;color:#64748b;line-height:1.6}</style>',
+      '<html><head><title>Aurevia Swiss Private Bank Advice - ' + tx.reference + '</title>',
+      '<style>body{font-family:sans-serif;color:#111827;padding:40px}.header{border-bottom:2px solid #1B4D2E;padding-bottom:16px;display:flex;justify-content:space-between;align-items:center}.brand{font-size:20px;font-weight:700;color:#1B4D2E;letter-spacing:0.06em}.sub{font-size:10px;letter-spacing:0.2em;color:#B08D3C;margin-top:4px}.badge{background:#dcfce7;color:#166534;padding:5px 14px;border-radius:999px;font-size:12px;font-weight:600}.amount-box{margin:28px 0;padding:22px;background:#FAF8F2;border:1px solid #e5e0d3;border-radius:10px}.amount-label{font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#64748b}.amount-val{font-size:32px;font-weight:700;color:#1B4D2E;margin-top:6px}table{width:100%;border-collapse:collapse;margin-top:16px}td{padding:12px 0;border-bottom:1px solid #e5e7eb;font-size:14px}td.label{color:#64748b;width:40%}td.val{font-weight:600;text-align:right}.footer{margin-top:36px;font-size:12px;color:#64748b;line-height:1.6}</style>',
       '</head><body>',
-      '<div class="header"><div class="brand">AUREVIA COMMERCIAL BANK</div><span class="badge">SETTLED · CONFIRMED</span></div>',
-      '<div class="amount-box"><div class="amount-label">' + (isCredit ? 'Incoming Credit Settlement' : 'Outgoing Debit Settlement') + '</div>',
+      '<div class="header"><div><div class="brand">AUREVIA</div><div class="sub">SWISS PRIVATE BANK · USD</div></div><span class="badge">SETTLED · CONFIRMED</span></div>',
+      '<div class="amount-box"><div class="amount-label">' + (isCredit ? 'Incoming USD Credit Settlement' : 'Outgoing USD Debit Settlement') + '</div>',
       '<div class="amount-val">' + (isCredit ? '+' : '-') + amountStr + '</div></div>',
       '<table>',
       '<tr><td class="label">Transaction Reference</td><td class="val">' + tx.reference + '</td></tr>',
@@ -89,7 +90,7 @@ export default function Transactions() {
       '<tr><td class="label">Settlement Date (UTC)</td><td class="val">' + new Date(tx.created_at).toUTCString() + '</td></tr>',
       '<tr><td class="label">Resulting Ledger Balance</td><td class="val">' + balStr + '</td></tr>',
       '</table>',
-      '<div class="footer">This electronic advice is generated from the authoritative USD ledger of Aurevia Commercial Bank (SWIFT: AURVUS33XXX). No signature is required.</div>',
+      '<div class="footer">This official electronic settlement advice is issued from the authoritative USD ledger of Aurevia Swiss Private Bank (SWIFT: AURVCHZZXXX). No signature is required.</div>',
       '<script>window.onload=function(){window.print();};</script></body></html>',
     ].join('');
 
@@ -98,65 +99,174 @@ export default function Transactions() {
   };
 
   return (
-    <>
-      <PageHeading title="Transactions & statements" description="Search posted activity, download statements, and print official USD settlement receipts." />
-      <section className="mb-6 grid gap-4 rounded-lg border border-line bg-paper p-5 sm:grid-cols-2 xl:grid-cols-4">
+    <div className="space-y-6">
+      <PageHeading
+        title="USD Transactions & Statements"
+        description="Search posted USD activity, export statements, and print official Aurevia Swiss Private Bank settlement receipts."
+      />
+
+      <section className="grid gap-4 rounded-xl border border-line bg-paper p-5 shadow-sm sm:grid-cols-2 xl:grid-cols-4">
         <div>
-          <label htmlFor="account" className="mb-2 block text-sm font-medium">Account</label>
-          <select id="account" className="field" value={selected?.id || ''} onChange={(e) => { setAccountId(e.target.value); setPage(0); }}>
+          <label htmlFor="account" className="mb-2 block text-xs font-semibold uppercase tracking-wider text-muted">
+            USD Account
+          </label>
+          <select
+            id="account"
+            className="field"
+            value={selected?.id || ''}
+            onChange={(e) => {
+              setAccountId(e.target.value);
+              setPage(0);
+            }}
+          >
             {!accounts.data?.length && <option value="">No active account</option>}
-            {accounts.data?.map((a) => (<option key={a.id} value={a.id}>{a.account_type} · {a.account_number}</option>))}
+            {accounts.data?.map((a) => (
+              <option key={a.id} value={a.id}>
+                {a.account_type} · {a.account_number}
+              </option>
+            ))}
           </select>
         </div>
+
         <div>
-          <label htmlFor="search" className="mb-2 block text-sm font-medium">Search records</label>
-          <input id="search" className="field" placeholder="Reference or description" value={search} onChange={(e) => { setSearch(e.target.value); setPage(0); }} />
+          <label htmlFor="search" className="mb-2 block text-xs font-semibold uppercase tracking-wider text-muted">
+            Search Records
+          </label>
+          <input
+            id="search"
+            className="field"
+            placeholder="Reference or counterparty"
+            value={search}
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setPage(0);
+            }}
+          />
         </div>
+
         <div>
-          <label htmlFor="month" className="mb-2 block text-sm font-medium">Statement month (UTC)</label>
-          <input id="month" type="month" className="field" value={month} onChange={(e) => { setMonth(e.target.value); setPage(0); }} />
+          <label htmlFor="month" className="mb-2 block text-xs font-semibold uppercase tracking-wider text-muted">
+            Statement Month (UTC)
+          </label>
+          <input
+            id="month"
+            type="month"
+            className="field"
+            value={month}
+            onChange={(e) => {
+              setMonth(e.target.value);
+              setPage(0);
+            }}
+          />
         </div>
+
         <div>
-          <label htmlFor="category" className="mb-2 block text-sm font-medium">Category</label>
-          <select id="category" className="field" value={category} onChange={(e) => { setCategory(e.target.value); setPage(0); }}>
-            {['all', 'internal_transfer', 'deposit', 'withdrawal', 'external_transfer', 'bill_payment', 'reversal'].map((c) => (<option key={c} value={c}>{c.replace(/_/g, ' ')}</option>))}
+          <label htmlFor="category" className="mb-2 block text-xs font-semibold uppercase tracking-wider text-muted">
+            Category
+          </label>
+          <select
+            id="category"
+            className="field"
+            value={category}
+            onChange={(e) => {
+              setCategory(e.target.value);
+              setPage(0);
+            }}
+          >
+            {['all', 'internal_transfer', 'deposit', 'withdrawal', 'external_transfer', 'bill_payment', 'reversal'].map(
+              (c) => (
+                <option key={c} value={c}>
+                  {c.replace(/_/g, ' ')}
+                </option>
+              )
+            )}
           </select>
         </div>
       </section>
-      <QueryState loading={query.isPending || accounts.isPending || profiles.isPending} error={query.error || accounts.error || profiles.error}>
-        <section className="mb-6 grid gap-4 rounded-lg bg-navy p-6 text-paper sm:grid-cols-2 xl:grid-cols-4">
-          {[['Opening balance', summary.openingMinor], ['Credits', summary.creditsMinor], ['Debits', summary.debitsMinor], ['Closing balance', summary.closingMinor]].map(([name, amount]) => (
-            <div key={String(name)}><p className="text-sm text-paper/80">{name}</p><p className="mt-2 text-2xl font-semibold">{money(Number(amount), selected?.currency)}</p></div>
+
+      <QueryState
+        loading={query.isPending || accounts.isPending || profiles.isPending}
+        error={query.error || accounts.error || profiles.error}
+      >
+        <section className="grid gap-4 rounded-xl bg-[#1B4D2E] p-6 text-white shadow-md sm:grid-cols-2 xl:grid-cols-4">
+          {[
+            ['Opening balance (USD)', summary.openingMinor],
+            ['Total credits (USD)', summary.creditsMinor],
+            ['Total debits (USD)', summary.debitsMinor],
+            ['Closing balance (USD)', summary.closingMinor],
+          ].map(([name, amount]) => (
+            <div key={String(name)} className="min-w-0 rounded-lg border border-white/15 bg-white/5 p-4">
+              <p className="text-xs font-medium text-white/75">{name}</p>
+              <p className="mt-2 break-words text-xl font-semibold tabular-nums text-[#E5C16C] sm:text-2xl">
+                {money(Number(amount), 'USD')}
+              </p>
+            </div>
           ))}
         </section>
+
         {filtered.length > 0 && (
-          <section className="mb-6 flex flex-col justify-between gap-4 rounded-lg border border-line bg-paper p-5 sm:flex-row sm:items-end">
-            <div className="flex-1">
-              <label htmlFor="receiptSelect" className="mb-2 block text-sm font-medium">Generate Official Settlement Advice / Bank Receipt</label>
-              <select id="receiptSelect" className="field" value={receiptTx?.id || ''} onChange={(e) => setSelectedReceiptId(e.target.value)}>
-                {filtered.map((tx) => (
-                  <option key={tx.id} value={tx.id}>
-                    {tx.reference} — {tx.description} ({tx.credit_minor > 0 ? `+${money(tx.credit_minor, tx.currency)}` : `-${money(tx.debit_minor, tx.currency)}`})
-                  </option>
-                ))}
-              </select>
-            </div>
-            <button type="button" onClick={() => receiptTx && printReceipt(receiptTx)} className="button-primary">Print / Save Receipt PDF</button>
-          </section>
-        )}
-        <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-muted">{filtered.length} matching posted records</p>
-          <div className="flex gap-3">
-            <button className="button-secondary bg-paper" disabled={!selected || query.isPending} onClick={() => selected && downloadCsv(filtered, selected)}>Export CSV</button>
-            <button className="button-primary" disabled={!selected || query.isPending || downloading} onClick={exportStatement}>{downloading ? 'Generating statement…' : 'Download statement PDF'}</button>
-          </div>
-        </div>
-        <TransactionTable transactions={filtered.slice(page * 25, (page + 1) * 25)} />
-        <div className="mt-5 flex justify-end gap-3">
-          <button className="button-secondary" disabled={page === 0} onClick={() => setPage(page - 1)}>Previous</button>
-          <button className="button-secondary" disabled={(page + 1) * 25 >= filtered.length} onClick={() => setPage(page + 1)}>Next</button>
-        </div>
-      </QueryState>
-    </>
-  );
+          <section className="flex flex-col justify-between gap-4 rounded-xl border border-line bg-paper p-5 shadow-sm sm:flex-row sm:items-end">
+            <div className="min-w-0 flex-1">
+              <label htmlFor="receiptSelect" className="mb-2 block text-xs font-semibold uppercase tracking-wider text-muted">
+                Official Settlement Advice / Bank Receipt (USD)
+              </label>
+              <select
+                id="receiptSelect"
+                className="field"
+value={receiptTx?.id || ''}
+onChange={(e) => setSelectedReceiptId(e.target.value)}
+>
+{filtered.map((tx) => (
+
+{tx.reference} — {tx.description} (
+{tx.credit_minor > 0
+? +${money(tx.credit_minor, 'USD')}
+: -${money(tx.debit_minor, 'USD')}}
+)
+
+))}
+
+
+<button
+type="button"
+onClick={() => receiptTx && printReceipt(receiptTx)}
+className="button-primary shrink-0"
+>
+
+Print / Save Receipt PDF
+
+)}
+{filtered.length} matching posted USD records
+<button
+className="button-secondary bg-paper"
+disabled={!selected || query.isPending}
+onClick={() => selected && downloadCsv(filtered, selected)}
+>
+
+Export CSV
+
+<button
+className="button-primary"
+disabled={!selected || query.isPending || downloading}
+onClick={exportStatement}
+>
+
+{downloading ? 'Generating statement…' : 'Download Statement PDF'}
+
+
+<TransactionTable transactions={filtered.slice(page * 25, (page + 1) * 25)} />
+<button className="button-secondary" disabled={page === 0} onClick={() => setPage(page - 1)}>
+Previous
+
+<button
+className="button-secondary"
+disabled={(page + 1) * 25 >= filtered.length}
+onClick={() => setPage(page + 1)}
+>
+Next
+
+
+
+
+);
 }
