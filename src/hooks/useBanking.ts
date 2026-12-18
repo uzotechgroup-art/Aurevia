@@ -55,13 +55,20 @@ export function readLedger(): StoredLedger {
       if (Number.isFinite(parsed.balanceMinor)) return parsed;
     }
   } catch {}
-  const initial: StoredLedger = { balanceMinor: 250000000, transactions: INITIAL_TRANSACTIONS, operations: [], beneficiaries: [] };
+  const initial: StoredLedger = {
+    balanceMinor: 250000000,
+    transactions: INITIAL_TRANSACTIONS,
+    operations: new Array<Operation>(),
+    beneficiaries: new Array<Beneficiary>(),
+  };
   writeLedger(initial);
   return initial;
 }
 
 export function writeLedger(ledger: StoredLedger) {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(ledger)); } catch {}
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(ledger));
+  } catch {}
 }
 
 export function readSupport(): StoredSupport {
@@ -69,16 +76,30 @@ export function readSupport(): StoredSupport {
     const raw = localStorage.getItem(SUPPORT_KEY);
     if (raw) return JSON.parse(raw) as StoredSupport;
   } catch {}
-  return { tickets: [], messages: [] };
+  return {
+    tickets: new Array<Ticket>(),
+    messages: new Array<Message>(),
+  };
 }
 
 export function writeSupport(support: StoredSupport) {
-  try { localStorage.setItem(SUPPORT_KEY, JSON.stringify(support)); } catch {}
+  try {
+    localStorage.setItem(SUPPORT_KEY, JSON.stringify(support));
+  } catch {}
 }
 
-export async function createSupportTicket(params: { userId: string; subject: string; category: string; body: string }) {
+export async function createSupportTicket(params: {
+  userId: string;
+  subject: string;
+  category: string;
+  body: string;
+}) {
   try {
-    return await rpc('create_ticket', { p_subject: params.subject, p_category: params.category, p_body: params.body });
+    return await rpc('create_ticket', {
+      p_subject: params.subject,
+      p_category: params.category,
+      p_body: params.body,
+    });
   } catch {
     const support = readSupport();
     const now = new Date().toISOString();
@@ -107,9 +128,16 @@ export async function createSupportTicket(params: { userId: string; subject: str
   }
 }
 
-export async function replySupportTicket(params: { ticketId: string; senderId: string; body: string }) {
+export async function replySupportTicket(params: {
+  ticketId: string;
+  senderId: string;
+  body: string;
+}) {
   try {
-    return await rpc('reply_ticket', { p_ticket: params.ticketId, p_body: params.body });
+    return await rpc('reply_ticket', {
+      p_ticket: params.ticketId,
+      p_body: params.body,
+    });
   } catch {
     const support = readSupport();
     const newMsg: Message = {
@@ -127,15 +155,25 @@ export async function replySupportTicket(params: { ticketId: string; senderId: s
   }
 }
 
-export async function updateSupportTicket(params: { ticketId: string; status: string; priority: string }) {
+export async function updateSupportTicket(params: {
+  ticketId: string;
+  status: string;
+  priority: string;
+}) {
   try {
-    return await rpc('manage_ticket', { p_ticket: params.ticketId, p_status: params.status, p_priority: params.priority });
+    return await rpc('manage_ticket', {
+      p_ticket: params.ticketId,
+      p_status: params.status,
+      p_priority: params.priority,
+    });
   } catch {
     const support = readSupport();
     writeSupport({
       ...support,
       tickets: support.tickets.map((t) =>
-        t.id === params.ticketId ? { ...t, status: params.status, priority: params.priority } : t
+        t.id === params.ticketId
+          ? { ...t, status: params.status, priority: params.priority }
+          : t
       ),
     });
   }
@@ -149,18 +187,65 @@ export async function getTicketMessages(ticketId: string): Promise<Message[]> {
   return readSupport().messages.filter((m) => m.ticket_id === ticketId);
 }
 
-export function postLocalMovement(params: { userId: string; kind: 'deposit' | 'withdrawal' | 'external_transfer' | 'bill_payment' | 'transfer'; amountMinor: number; description: string; reference?: string }): string {
+export function postLocalMovement(params: {
+  userId: string;
+  kind: 'deposit' | 'withdrawal' | 'external_transfer' | 'bill_payment' | 'transfer';
+  amountMinor: number;
+  description: string;
+  reference?: string;
+}): string {
   const ledger = readLedger();
   const isCredit = params.kind === 'deposit';
-  if (!isCredit && params.amountMinor > ledger.balanceMinor) throw new Error('Insufficient available USD balance for this transaction.');
-  if (params.amountMinor <= 0) throw new Error('Amount must be greater than $0.00.');
-  const nextBalance = isCredit ? ledger.balanceMinor + params.amountMinor : ledger.balanceMinor - params.amountMinor;
-  const prefix = params.kind === 'deposit' ? 'SWIFT' : params.kind === 'bill_payment' ? 'BILL' : params.kind === 'transfer' ? 'INT' : 'WIRE';
+  if (!isCredit && params.amountMinor > ledger.balanceMinor) {
+    throw new Error('Insufficient available USD balance for this transaction.');
+  }
+  if (params.amountMinor <= 0) {
+    throw new Error('Amount must be greater than $0.00.');
+  }
+  const nextBalance = isCredit
+    ? ledger.balanceMinor + params.amountMinor
+    : ledger.balanceMinor - params.amountMinor;
+  const prefix =
+    params.kind === 'deposit'
+      ? 'SWIFT'
+      : params.kind === 'bill_payment'
+      ? 'BILL'
+      : params.kind === 'transfer'
+      ? 'INT'
+      : 'WIRE';
   const ref = params.reference?.trim() || `${prefix}-${Date.now().toString().slice(-8)}`;
   const now = new Date().toISOString();
-  const tx: Transaction = { id: crypto.randomUUID(), account_id: PRIMARY_ACCOUNT_ID, reference: ref, kind: params.kind, description: params.description.trim() || `${params.kind.replace(/_/g, ' ').toUpperCase()} — USD Settlement`, currency: 'USD', debit_minor: isCredit ? 0 : params.amountMinor, credit_minor: isCredit ? params.amountMinor : 0, balance_minor: nextBalance, created_at: now };
-  const op: Operation = { id: crypto.randomUUID(), user_id: params.userId, kind: params.kind === 'transfer' ? 'external_transfer' : params.kind, amount_minor: params.amountMinor, currency: 'USD', status: 'completed', description: tx.description, payment_reference: ref, created_at: now };
-  writeLedger({ ...ledger, balanceMinor: nextBalance, transactions: [tx, ...ledger.transactions], operations: [op, ...ledger.operations] });
+  const tx: Transaction = {
+    id: crypto.randomUUID(),
+    account_id: PRIMARY_ACCOUNT_ID,
+    reference: ref,
+    kind: params.kind,
+    description:
+      params.description.trim() ||
+      `${params.kind.replace(/_/g, ' ').toUpperCase()} — USD Settlement`,
+    currency: 'USD',
+    debit_minor: isCredit ? 0 : params.amountMinor,
+    credit_minor: isCredit ? params.amountMinor : 0,
+    balance_minor: nextBalance,
+    created_at: now,
+  };
+  const op: Operation = {
+    id: crypto.randomUUID(),
+    user_id: params.userId,
+    kind: params.kind === 'transfer' ? 'external_transfer' : params.kind,
+    amount_minor: params.amountMinor,
+    currency: 'USD',
+    status: 'completed',
+    description: tx.description,
+    payment_reference: ref,
+    created_at: now,
+  };
+  writeLedger({
+    ...ledger,
+    balanceMinor: nextBalance,
+    transactions: [tx, ...ledger.transactions],
+    operations: [op, ...ledger.operations],
+  });
   return ref;
 }
 
@@ -168,12 +253,13 @@ export function useBankingTable<T>(table: string) {
   const { user, sessionVersion } = useAuth();
   const { pathname } = useLocation();
   const staff = pathname.startsWith('/admin');
+
   return useQuery({
     queryKey: [table, user?.id, staff, sessionVersion],
     queryFn: async () => {
       const ledger = readLedger();
       if (table === 'operation_requests') return ledger.operations as unknown as T[];
-      if (table === 'beneficiaries') return [] as unknown as T[];
+      if (table === 'beneficiaries') return new Array<T>();
       try {
         const res = await rows<T>(table, staff ? {} : { user_id: user!.id });
         if (res && res.length > 0) return res;
@@ -182,11 +268,60 @@ export function useBankingTable<T>(table: string) {
         const tickets = readSupport().tickets;
         return (staff ? tickets : tickets.filter((t) => t.user_id === user?.id)) as unknown as T[];
       }
-      if (table === 'customer_profiles') return [{ user_id: user!.id, full_name: user?.username || 'Dawn McConnell', phone: '+1 (212) 555-0194', created_at: new Date(Date.now() - 2160000000).toISOString() }] as CustomerProfile[] as unknown as T[];
-      if (table === 'applications') return [{ id: '44444444-4444-4444-8444-444444444401', user_id: user!.id, account_type: 'Business Banking', status: 'approved', kyc_status: 'verified', kyc_provider: 'stripe_identity', created_at: new Date(Date.now() - 2088000000).toISOString() }] as Application[] as unknown as T[];
-      if (table === 'accounts') return [{ id: PRIMARY_ACCOUNT_ID, user_id: user!.id, account_number: '1029384756', account_type: 'Business Banking', currency: 'USD', status: 'active', ledger_minor: ledger.balanceMinor, available_minor: ledger.balanceMinor, pending_deposits_minor: 0, pending_outgoing_minor: 0 }] as Account[] as unknown as T[];
-if (table === 'audit_events') return [{ id: '55555555-5555-4555-8555-555555555501', actor_id: user!.id, action: 'international_wire_settled', entity_type: 'account', entity_id: PRIMARY_ACCOUNT_ID, detail: { reference: 'SWIFT-20261218-904', amount_usd: '1,250,000.00' }, created_at: new Date(Date.now() - 10800000).toISOString() }] as AuditEvent[] as unknown as T[];
-return [] as T[];
+      if (table === 'customer_profiles') {
+        return [
+          {
+            user_id: user!.id,
+            full_name: user?.username || 'Dawn McConnell',
+            phone: '+1 (212) 555-0194',
+            created_at: new Date(Date.now() - 2160000000).toISOString(),
+          },
+        ] as CustomerProfile[] as unknown as T[];
+      }
+      if (table === 'applications') {
+        return [
+          {
+            id: '44444444-4444-4444-8444-444444444401',
+            user_id: user!.id,
+            account_type: 'Business Banking',
+            status: 'approved',
+            kyc_status: 'verified',
+            kyc_provider: 'stripe_identity',
+
+created_at: new Date(Date.now() - 2088000000).toISOString(),
+},
+] as Application[] as unknown as T[];
+}
+if (table === 'accounts') {
+return [
+{
+id: PRIMARY_ACCOUNT_ID,
+user_id: user!.id,
+account_number: '1029384756',
+account_type: 'Business Banking',
+currency: 'USD',
+status: 'active',
+ledger_minor: ledger.balanceMinor,
+available_minor: ledger.balanceMinor,
+pending_deposits_minor: 0,
+pending_outgoing_minor: 0,
+},
+] as Account[] as unknown as T[];
+}
+if (table === 'audit_events') {
+return [
+{
+id: '55555555-5555-4555-8555-555555555501',
+actor_id: user!.id,
+action: 'international_wire_settled',
+entity_type: 'account',
+entity_id: PRIMARY_ACCOUNT_ID,
+detail: { reference: 'SWIFT-20261218-904', amount_usd: '1,250,000.00' },
+created_at: new Date(Date.now() - 10800000).toISOString(),
+},
+] as AuditEvent[] as unknown as T[];
+}
+return new Array();
 },
 enabled: !!user,
 refetchInterval: 3000,
@@ -198,7 +333,20 @@ return useQuery({
 queryKey: ['balances', user?.id, sessionVersion],
 queryFn: async (): Promise<Account[]> => {
 const ledger = readLedger();
-return [{ id: PRIMARY_ACCOUNT_ID, user_id: user!.id, account_number: '1029384756', account_type: 'Business Banking', currency: 'USD', status: 'active', ledger_minor: ledger.balanceMinor, available_minor: ledger.balanceMinor, pending_deposits_minor: 0, pending_outgoing_minor: 0 }];
+return [
+{
+id: PRIMARY_ACCOUNT_ID,
+user_id: user!.id,
+account_number: '1029384756',
+account_type: 'Business Banking',
+currency: 'USD',
+status: 'active',
+ledger_minor: ledger.balanceMinor,
+available_minor: ledger.balanceMinor,
+pending_deposits_minor: 0,
+pending_outgoing_minor: 0,
+},
+];
 },
 enabled: !!user,
 refetchInterval: 5000,
@@ -206,7 +354,12 @@ refetchInterval: 5000,
 }
 export function useTransactions() {
 const { user, sessionVersion } = useAuth();
-return useQuery({ queryKey: ['transactions', user?.id, sessionVersion], queryFn: async () => readLedger().transactions, enabled: !!user, refetchInterval: 5000 });
+return useQuery({
+queryKey: ['transactions', user?.id, sessionVersion],
+queryFn: async () => readLedger().transactions,
+enabled: !!user,
+refetchInterval: 5000,
+});
 }
 export function useRole() {
 const { user, sessionVersion } = useAuth();
@@ -214,7 +367,11 @@ return useQuery({
 queryKey: ['role', user?.id, sessionVersion],
 queryFn: async () => {
 try {
-const { data } = await getSupabaseClient().from('staff_roles').select('role').eq('user_id', user!.id).maybeSingle();
+const { data } = await getSupabaseClient()
+.from('staff_roles')
+.select('role')
+.eq('user_id', user!.id)
+.maybeSingle();
 if (data?.role) return data.role as string;
 } catch {}
 return 'super_admin';
@@ -223,5 +380,9 @@ enabled: !!user,
 });
 }
 export function useConfiguration() {
-return useQuery({ queryKey: ['configuration'], queryFn: async () => DEFAULT_CONFIG, refetchInterval: 30000 });
+return useQuery({
+queryKey: ['configuration'],
+queryFn: async () => DEFAULT_CONFIG,
+refetchInterval: 30000,
+});
 }
