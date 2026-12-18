@@ -1,17 +1,17 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowUpRight, ArrowDownLeft, ArrowRight, ShieldCheck, Bell, ReceiptText } from 'lucide-react';
+import { ArrowUpRight, ArrowDownLeft, ArrowRight, ShieldCheck, Bell, ReceiptText, Eye, EyeOff } from 'lucide-react';
 import { toast } from 'sonner';
 import { useAuth } from '@/hooks/useAuth';
 import { useAccounts, useTransactions, useBankingTable } from '@/hooks/useBanking';
 import type { Notification, CustomerProfile, Transaction } from '@/types/banking';
 import { money } from '@/lib/format';
 import PageHeading from '@/components/features/PageHeading';
-import AccountCard from '@/components/features/AccountCard';
+import AccountCard, { BALANCE_HIDDEN_KEY } from '@/components/features/AccountCard';
 import OnboardingStatus from '@/components/features/OnboardingStatus';
 import QueryState from '@/components/features/QueryState';
 
-function RecentActivityCard({ items }: { items: Transaction[] }) {
+function RecentActivityCard({ items, hideBalance }: { items: Transaction[]; hideBalance: boolean }) {
   return (
     <div className="divide-y divide-line">
       {items.slice(0, 4).map((item) => {
@@ -26,7 +26,7 @@ function RecentActivityCard({ items }: { items: Transaction[] }) {
               </p>
             </div>
             <p className={`shrink-0 font-mono text-sm font-semibold tabular-nums ${isCredit ? 'text-emerald-700' : 'text-navy'}`}>
-              {isCredit ? '+' : '-'}{money(amount, item.currency)}
+              {hideBalance ? '••••••' : `${isCredit ? '+' : '-'}${money(amount, item.currency)}`}
             </p>
           </div>
         );
@@ -58,6 +58,23 @@ export default function Dashboard() {
   const profiles = useBankingTable<CustomerProfile>('customer_profiles');
   const [showCard, setShowCard] = useState(false);
   const [frozen, setFrozen] = useState(false);
+  const [hideBalance, setHideBalance] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(BALANCE_HIDDEN_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
+
+  const toggleBalance = () => {
+    const next = !hideBalance;
+    setHideBalance(next);
+    try {
+      localStorage.setItem(BALANCE_HIDDEN_KEY, String(next));
+    } catch {
+      // Ignore storage errors
+    }
+  };
 
   const first = accounts.data?.[0];
   const currency = first?.currency || 'USD';
@@ -71,14 +88,33 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-8">
-      <PageHeading
-        title={`Welcome, ${holder.split(' ')[0]}`}
-        description="Your accounts, corporate card, and key activity at a glance."
-      />
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <PageHeading
+          title={`Welcome, ${holder.split(' ')[0]}`}
+          description="Your accounts, corporate card, and key activity at a glance."
+        />
+        <button
+          type="button"
+          onClick={toggleBalance}
+          className="button-secondary inline-flex items-center gap-2 text-xs"
+        >
+          {hideBalance ? <Eye size={16} /> : <EyeOff size={16} />}
+          {hideBalance ? 'Show balances' : 'Hide balances'}
+        </button>
+      </div>
 
       <QueryState loading={accounts.isPending} error={accounts.error}>
         <div className="grid gap-6 xl:grid-cols-[1.4fr_1fr]">
-          {first ? <AccountCard featured account={first} /> : <OnboardingStatus />}
+          {first ? (
+            <AccountCard
+              featured
+              account={first}
+              hideBalance={hideBalance}
+              onToggleHide={toggleBalance}
+            />
+          ) : (
+            <OnboardingStatus />
+          )}
           <section className="min-w-0 rounded-lg border border-line bg-paper p-6 sm:p-7">
             <p className="eyebrow text-muted">THIS MONTH · {currency}</p>
             <h2 className="mt-3 text-xl font-semibold">Your money in motion</h2>
@@ -93,7 +129,7 @@ export default function Dashboard() {
                     <Icon size={20} className={tone} />
                   </div>
                   <p className="mt-2 break-words text-xl font-semibold tabular-nums sm:text-2xl">
-                    {money(amount, currency)}
+                    {hideBalance ? '••••••••' : money(amount, currency)}
                   </p>
                 </div>
               ))}
@@ -156,28 +192,12 @@ export default function Dashboard() {
             </div>
             <Link to="/bank/transactions" className="inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-navy">
               View all<ArrowRight size={16} />
-            </Link>
-          </div>
-          <QueryState loading={tx.isPending} error={tx.error}>
-            <RecentActivityCard items={tx.data || []} />
-          </QueryState>
-        </section>
+<RecentActivityCard items={tx.data || []} hideBalance={hideBalance} />
+Your updates
+All updates
+<UpdatesCard items={notifications.data || []} />
 
-        <section className="min-w-0 rounded-lg border border-line bg-paper p-6">
-          <div className="flex items-center justify-between gap-3 border-b border-line pb-4">
-            <div className="flex items-center gap-2.5">
-              <Bell size={20} className="text-navy" />
-              <h2 className="text-xl font-semibold">Your updates</h2>
-            </div>
-            <Link to="/bank/notifications" className="inline-flex shrink-0 items-center gap-1.5 text-sm font-semibold text-navy">
-              All updates<ArrowRight size={16} />
-            </Link>
-          </div>
-          <QueryState loading={notifications.isPending} error={notifications.error}>
-            <UpdatesCard items={notifications.data || []} />
-          </QueryState>
-        </section>
-      </div>
-    </div>
-  );
+
+
+);
 }
