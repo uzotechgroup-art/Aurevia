@@ -13,7 +13,7 @@ const DEFAULT_CONFIG: Configuration[] = [
 ];
 
 export const PRIMARY_ACCOUNT_ID = '11111111-1111-4111-8111-111111111111';
-const STORAGE_KEY = 'aurevia_usd_ledger_v1';
+const STORAGE_KEY = 'aurevia_usd_ledger_v2';
 
 interface StoredLedger {
   balanceMinor: number;
@@ -30,17 +30,12 @@ const INITIAL_TRANSACTIONS: Transaction[] = [
   { id: '22222222-2222-4222-8222-222222222201', account_id: PRIMARY_ACCOUNT_ID, reference: 'SWIFT-20261126-101', kind: 'deposit', description: 'Contract Mobilization Advance — Chevron Global Energy Services (UK) Ltd', currency: 'USD', debit_minor: 0, credit_minor: 65000000, balance_minor: 65000000, created_at: new Date(Date.now() - 1900800000).toISOString() },
 ];
 
-const INITIAL_BENEFICIARIES: Beneficiary[] = [
-  { id: '33333333-3333-4333-8333-333333333301', name: 'Meridian Engineering & Marine Corp', destination: 'US89370400440532013000', currency: 'USD', bank_name: 'JPMorgan Chase Bank, N.A.', verified: true, created_at: new Date(Date.now() - 1440000000).toISOString() },
-  { id: '33333333-3333-4333-8333-333333333302', name: 'Schlumberger Overseas S.A.', destination: 'CH9300762011623852957', currency: 'USD', bank_name: 'Citibank N.A. New York', verified: true, created_at: new Date(Date.now() - 1260000000).toISOString() },
-];
-
 export function readLedger(): StoredLedger {
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
     if (raw) return JSON.parse(raw) as StoredLedger;
   } catch {}
-  const initial: StoredLedger = { balanceMinor: 250000000, transactions: INITIAL_TRANSACTIONS, operations: [], beneficiaries: INITIAL_BENEFICIARIES };
+  const initial: StoredLedger = { balanceMinor: 250000000, transactions: INITIAL_TRANSACTIONS, operations: [], beneficiaries: [] };
   writeLedger(initial);
   return initial;
 }
@@ -73,7 +68,7 @@ export function useBankingTable<T>(table: string) {
     queryFn: async () => {
       const ledger = readLedger();
       if (table === 'operation_requests') return ledger.operations as unknown as T[];
-      if (table === 'beneficiaries') return ledger.beneficiaries as unknown as T[];
+      if (table === 'beneficiaries') return [] as unknown as T[];
       try {
         const res = await rows<T>(table, staff ? {} : { user_id: user!.id });
         if (res && res.length > 0) return res;

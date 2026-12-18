@@ -13,7 +13,6 @@ const schema = z.object({
   account: z.string().min(1, 'Select an account.'),
   kind: z.enum(['deposit', 'withdrawal', 'external_transfer', 'bill_payment']),
   amount: z.string().min(1, 'Enter an amount.'),
-  beneficiary: z.string(),
   description: z.string().max(140),
   reference: z.string().max(140),
   confirmed: z.boolean().refine(Boolean, 'Confirm the request details.'),
@@ -21,11 +20,11 @@ const schema = z.object({
 
 interface OperationFormProps {
   accounts: Account[];
-  beneficiaries: Beneficiary[];
+  beneficiaries?: Beneficiary[];
   payments?: boolean;
 }
 
-export default function OperationForm({ accounts, beneficiaries, payments = false }: OperationFormProps) {
+export default function OperationForm({ accounts, payments = false }: OperationFormProps) {
   const { user } = useAuth();
   const client = useQueryClient();
 
@@ -40,7 +39,6 @@ export default function OperationForm({ accounts, beneficiaries, payments = fals
     defaultValues: {
       account: accounts.find((a) => a.status === 'active')?.id,
       kind: payments ? 'bill_payment' : 'external_transfer',
-      beneficiary: '',
       description: '',
       reference: '',
       confirmed: false,
@@ -51,12 +49,9 @@ export default function OperationForm({ accounts, beneficiaries, payments = fals
 
   const mutation = useMutation({
     mutationFn: async (v: z.infer<typeof schema>) => {
-      const selectedBen = beneficiaries.find((b) => b.id === v.beneficiary);
       const label =
         v.description.trim() ||
-        (selectedBen
-          ? `${v.kind === 'bill_payment' ? 'Bill Payment' : 'Wire Transfer'} — ${selectedBen.name}`
-          : v.kind === 'deposit'
+        (v.kind === 'deposit'
           ? 'International Contract Wire Credit (USD)'
           : v.kind === 'bill_payment'
           ? 'Corporate Utility & Vendor Payment'
@@ -108,23 +103,8 @@ export default function OperationForm({ accounts, beneficiaries, payments = fals
         <input id="amount" inputMode="decimal" placeholder="0.00" className="field" {...register('amount')} />
       </FormField>
 
-      {kind !== 'deposit' && (
-        <FormField id="beneficiary" label="Verified beneficiary">
-          <select id="beneficiary" className="field" {...register('beneficiary')}>
-            <option value="">Select a verified beneficiary (or enter description below)</option>
-            {beneficiaries
-              .filter((b) => b.verified)
-              .map((b) => (
-                <option key={b.id} value={b.id}>
-                  {b.name} · {b.bank_name} ({b.currency})
-                </option>
-              ))}
-          </select>
-        </FormField>
-      )}
-
-      <FormField id="description" label="Description / Beneficiary reference" error={errors.description?.message}>
-        <input id="description" className="field" placeholder="e.g. Offshore Vendor Invoice #408" {...register('description')} />
+      <FormField id="description" label="Recipient / Description" error={errors.description?.message}>
+        <input id="description" className="field" placeholder="e.g. Recipient Name / Account or Invoice #408" {...register('description')} />
       </FormField>
 
       {kind === 'deposit' && (
