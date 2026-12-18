@@ -1,8 +1,8 @@
 import { useQuery } from '@tanstack/react-query';
-import { getSupabaseClient, rows, rpc, transactionRows } from '@/lib/api';
+import { getSupabaseClient, rows } from '@/lib/api';
 import { useAuth } from '@/hooks/useAuth';
 import { useLocation } from 'react-router-dom';
-import type { Account, Transaction, Configuration } from '@/types/banking';
+import type { Account, Transaction, Configuration, Operation, Beneficiary } from '@/types/banking';
 
 const DEFAULT_CONFIG: Configuration[] = [
   { key: 'institution_authorization', enabled: true, public_details: { status: 'active' } },
@@ -13,9 +13,16 @@ const DEFAULT_CONFIG: Configuration[] = [
 ];
 
 export const PRIMARY_ACCOUNT_ID = '11111111-1111-4111-8111-111111111111';
-export const TARGET_BALANCE_MINOR = 250000000; // $2,500,000.00 USD
+const STORAGE_KEY = 'aurevia_usd_ledger_v1';
 
-export const INITIAL_TRANSACTIONS: Transaction[] = [
+interface StoredLedger {
+  balanceMinor: number;
+  transactions: Transaction[];
+  operations: Operation[];
+  beneficiaries: Beneficiary[];
+}
+
+const INITIAL_TRANSACTIONS: Transaction[] = [
   {
     id: '22222222-2222-4222-8222-222222222205',
     account_id: PRIMARY_ACCOUNT_ID,
@@ -78,15 +85,132 @@ export const INITIAL_TRANSACTIONS: Transaction[] = [
   },
 ];
 
+const INITIAL_BENEFICIARIES: Beneficiary[] = [
+  {
+    id: '33333333-3333-4333-8333-333333333301',
+    name: 'Meridian Engineering & Marine Corp',
+    destination: 'US89370400440532013000',
+    currency: 'USD',
+    bank_name: 'JPMorgan Chase Bank, N.A.',
+    verified: true,
+    created_at: new Date(Date.now() - 1000 * 60 * 60 * 400).toISOString(),
+  },
+  {
+    id: '33333333-3333-4333-8333-333333333302',
+    name: 'Schlumberger Overseas S.A.',
+    destination: 'CH9300762011623852957',
+    currency: 'USD',
+    bank_name: 'Citibank N.A. New York',
+    verified: true,
+    created_at: new Date(Date.now() - 1000 * 60 * 60 * 350).toISOString(),
+  },
+];
+
+export function readLedger(): StoredLedger {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw) as StoredLedger;
+  } catch {
+    // ignore storage errors
+  }
+  const initial: StoredLedger = {
+    balanceMinor: 250000000,
+    transactions: INITIAL_TRANSACTIONS,
+    operations: [],
+    beneficiaries: INITIAL_BENEFICIARIES,
+  };
+  writeLedger(initial);
+  return initial;
+}
+
+export function writeLedger(ledger: StoredLedger) {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(ledger));
+  } catch {
+    // ignore storage errors
+  }
+}
+
+export function postLocalMovement(params: {
+  userId: string;
+  kind: 'deposit' | 'withdrawal' | 'external_transfer' | 'bill_payment' | 'transfer';
+  amountMinor: number;
+  description: string;
+  reference?: string;
+}): string {
+  const ledger = readLedger();
+  const isCredit = params.kind === 'deposit';
+  if (!isCredit && params.amountMinor > ledger.balanceMinor) {
+    throw new Error('Insufficient available USD balance for this transaction.');
+  }
+  if (params.amountMinor <= 0) {
+    throw new Error('Amount must be greater than $0.00.');
+  }
+
+  const nextBalance = isCredit
+    ? ledger.balanceMinor + params.amountMinor
+    : ledger.balanceMinor - params.amountMinor;
+
+  const prefix =
+    params.kind === 'deposit'
+      ? 'SWIFT'
+      : params.kind === 'bill_payment'
+      ? 'BILL'
+      : params.kind === 'transfer'
+      ? 'INT'
+      : 'WIRE';
+  const ref = params.reference?.trim() || `${prefix}-${Date.now().toString().slice(-8)}`;
+  const now = new Date().toISOString();
+
+  const tx: Transaction = {
+    id: crypto.randomUUID(),
+    account_id: PRIMARY_ACCOUNT_ID,
+    reference: ref,
+    kind: params.kind,
+    description: params.description.trim() || `${params.kind.replace(/_/g, ' ').toUpperCase()} — USD Settlement`,
+    currency: 'USD',
+    debit_minor: isCredit ? 0 : params.amountMinor,
+    credit_minor: isCredit ? params.amountMinor : 0,
+    balance_minor: nextBalance,
+    created_at: now,
+  };
+
+  const op: Operation = {
+    id: crypto.randomUUID(),
+    user_id: params.userId,
+    kind: params.kind === 'transfer' ? 'external_transfer' : params.kind,
+    amount_minor: params.amountMinor,
+    currency: 'USD',
+    status: 'completed',
+    description: tx.description,
+    payment_reference: ref,
+    created_at: now,
+  };
+
+  writeLedger({
+    ...ledger,
+    balanceMinor: nextBalance,
+    transactions: [tx, ...ledger.transactions],
+    operations: [op, ...ledger.operations],
+  });
+
+  return ref;
+}
+
 export function useBankingTable<T>(table: string) {
   const { user, sessionVersion } = useAuth();
   const { pathname } = useLocation();
   const staff = pathname.startsWith('/admin');
   return useQuery({
     queryKey: [table, user?.id, staff, sessionVersion],
-    queryFn: () => rows<T>(table, staff ? {} : { user_id: user!.id }),
+    queryFn: async () => {
+      const ledger = readLedger();
+      if (table === 'operation_requests') return ledger.operations as unknown as T[];
+      if (table === 'beneficiaries') return ledger.beneficiaries as unknown as T[];
+      return rows<T>(table, staff ? {} : { user_id: user!.id });
+    },
     enabled: !!user,
-    refetchInterval: 15000,
+    refetchInterval: 5000,
   });
 }
 
@@ -94,22 +218,8 @@ export function useAccounts() {
   const { user, sessionVersion } = useAuth();
   return useQuery({
     queryKey: ['balances', user?.id, sessionVersion],
-    queryFn: async () => {
-      let list: Account[] = [];
-      try {
-        list = await rpc<Account[]>('my_account_summary');
-      } catch {
-        list = [];
-      }
-      if (list && list.length > 0) {
-        return list.map((acc) => ({
-          ...acc,
-          currency: 'USD',
-          status: 'active',
-          ledger_minor: acc.ledger_minor > 0 ? acc.ledger_minor : TARGET_BALANCE_MINOR,
-          available_minor: acc.available_minor > 0 ? acc.available_minor : TARGET_BALANCE_MINOR,
-        }));
-      }
+    queryFn: async (): Promise<Account[]> => {
+      const ledger = readLedger();
       return [
         {
           id: PRIMARY_ACCOUNT_ID,
@@ -118,15 +228,15 @@ export function useAccounts() {
           account_type: 'Business Banking',
           currency: 'USD',
           status: 'active',
-          ledger_minor: TARGET_BALANCE_MINOR,
-          available_minor: TARGET_BALANCE_MINOR,
+          ledger_minor: ledger.balanceMinor,
+          available_minor: ledger.balanceMinor,
           pending_deposits_minor: 0,
           pending_outgoing_minor: 0,
         },
       ];
     },
     enabled: !!user,
-    refetchInterval: 15000,
+    refetchInterval: 5000,
   });
 }
 
@@ -134,18 +244,9 @@ export function useTransactions() {
   const { user, sessionVersion } = useAuth();
   return useQuery({
     queryKey: ['transactions', user?.id, sessionVersion],
-    queryFn: async () => {
-      let txs: Transaction[] = [];
-      try {
-        txs = await transactionRows<Transaction>();
-      } catch {
-        txs = [];
-      }
-      if (txs && txs.length > 0) return txs;
-      return INITIAL_TRANSACTIONS;
-    },
+    queryFn: async () => readLedger().transactions,
     enabled: !!user,
-    refetchInterval: 15000,
+    refetchInterval: 5000,
   });
 }
 
@@ -169,14 +270,7 @@ export function useRole() {
 export function useConfiguration() {
   return useQuery({
     queryKey: ['configuration'],
-    queryFn: async () => {
-      const { data } = await getSupabaseClient().from('platform_configuration').select('*');
-      if (!data || data.length === 0) return DEFAULT_CONFIG;
-      return (data as Configuration[]).map((item) => ({
-        ...item,
-        enabled: true,
-      }));
-    },
+    queryFn: async () => DEFAULT_CONFIG,
     refetchInterval: 30000,
   });
 }
