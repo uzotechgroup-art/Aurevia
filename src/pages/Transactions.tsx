@@ -7,97 +7,77 @@ import type { CustomerProfile, Transaction } from '@/types/banking';
 import { downloadCsv, downloadPdf } from '@/lib/statements';
 import { statementSummary } from '@/lib/statementSummary';
 import { money } from '@/lib/format';
+import { buildAureviaReceiptHtml } from '@/lib/receiptTemplate';
 import TransactionTable from '@/components/features/TransactionTable';
 import PageHeading from '@/components/features/PageHeading';
 import QueryState from '@/components/features/QueryState';
 
 export default function Transactions() {
   const { user } = useAuth();
-  const accounts = useAccounts();
-  const query = useTransactions();
-  const profiles = useBankingTable<CustomerProfile>('customer_profiles');
+    const accounts = useAccounts();
+      const query = useTransactions();
+        const profiles = useBankingTable<CustomerProfile>('customer_profiles');
+          const [search, setSearch] = useState('');
+            const [accountId, setAccountId] = useState('');
+              const [month, setMonth] = useState('');
+                const [category, setCategory] = useState('all');
+                  const [page, setPage] = useState(0);
+                    const [downloading, setDownloading] = useState(false);
+                      const [selectedReceiptId, setSelectedReceiptId] = useState('');
 
-  const [search, setSearch] = useState('');
-  const [accountId, setAccountId] = useState('');
-  const [month, setMonth] = useState('');
-  const [category, setCategory] = useState('all');
-  const [page, setPage] = useState(0);
-  const [downloading, setDownloading] = useState(false);
-  const [selectedReceiptId, setSelectedReceiptId] = useState('');
+                        const selected = accounts.data?.find((a) => a.id === accountId) || accounts.data?.[0];
 
-  const selected = accounts.data?.find((a) => a.id === accountId) || accounts.data?.[0];
+                          const filtered = useMemo(
+                              () =>
+                                    query.data?.filter(
+                                            (t) =>
+                                                      t.account_id === selected?.id &&
+                                                                `${t.reference} ${t.description}`.toLowerCase().includes(search.toLowerCase()) &&
+                                                                          (!month || t.created_at.slice(0, 7) === month) &&
+                                                                                    (category === 'all' || t.kind === category)
+                                                                                          ) || [],
+                                                                                              [query.data, selected?.id, search, month, category]
+                                                                                                );
 
-  const filtered = useMemo(
-    () =>
-      query.data?.filter(
-        (t) =>
-          t.account_id === selected?.id &&
-          `${t.reference} ${t.description}`.toLowerCase().includes(search.toLowerCase()) &&
-          (!month || t.created_at.slice(0, 7) === month) &&
-          (category === 'all' || t.kind === category)
-      ) || [],
-    [query.data, selected?.id, search, month, category]
-  );
+                                                                                                  const summary = useMemo(
+                                                                                                      () => statementSummary(query.data || [], selected?.id || '', month),
+                                                                                                          [query.data, selected?.id, month]
+                                                                                                            );
 
-  const summary = useMemo(
-    () => statementSummary(query.data || [], selected?.id || '', month),
-    [query.data, selected?.id, month]
-  );
+                                                                                                              const receiptTx: Transaction | undefined =
+                                                                                                                  filtered.find((t) => t.id === selectedReceiptId) || filtered[0];
 
-  const receiptTx: Transaction | undefined =
-    filtered.find((t) => t.id === selectedReceiptId) || filtered[0];
+                                                                                                                    const exportStatement = () => {
+                                                                                                                        if (!selected) return;
+                                                                                                                            setDownloading(true);
+                                                                                                                                void downloadPdf(
+                                                                                                                                      summary.records,
+                                                                                                                                            selected,
+                                                                                                                                                  profiles.data?.find((p) => p.user_id === user?.id)?.full_name || user?.username || '',
+                                                                                                                                                        month || 'All dates',
+                                                                                                                                                              summary
+                                                                                                                                                                  )
+                                                                                                                                                                        .catch((error: Error) => toast.error(error.message))
+                                                                                                                                                                              .finally(() => setDownloading(false));
+                                                                                                                                                                                };
 
-  const exportStatement = () => {
-    if (!selected) return;
-    setDownloading(true);
-    void downloadPdf(
-      summary.records,
-      selected,
-      profiles.data?.find((p) => p.user_id === user?.id)?.full_name || user?.username || '',
-      month || 'All dates',
-      summary
-    )
-      .catch((error: Error) => toast.error(error.message))
-      .finally(() => setDownloading(false));
-  };
-
-  const printReceipt = (tx: Transaction) => {
-    const holderName =
-      profiles.data?.find((p) => p.user_id === user?.id)?.full_name || user?.username || 'Client';
-    const isCredit = tx.credit_minor > 0;
-    const amountStr = money(isCredit ? tx.credit_minor : tx.debit_minor, 'USD');
-    const balStr = money(tx.balance_minor, 'USD');
-
-    const win = window.open('', '_blank', 'width=720,height=840');
-    if (!win) {
-      toast.error('Please allow pop-ups to print your bank receipt.');
-      return;
-    }
-
-    const html = [
-      '<html><head><title>Aurevia Swiss Private Bank Advice - ' + tx.reference + '</title>',
-      '<style>body{font-family:sans-serif;color:#111827;padding:40px}.header{border-bottom:2px solid #1B4D2E;padding-bottom:16px;display:flex;justify-content:space-between;align-items:center}.brand{font-size:20px;font-weight:700;color:#1B4D2E;letter-spacing:0.06em}.sub{font-size:10px;letter-spacing:0.2em;color:#B08D3C;margin-top:4px}.badge{background:#dcfce7;color:#166534;padding:5px 14px;border-radius:999px;font-size:12px;font-weight:600}.amount-box{margin:28px 0;padding:22px;background:#FAF8F2;border:1px solid #e5e0d3;border-radius:10px}.amount-label{font-size:11px;letter-spacing:0.12em;text-transform:uppercase;color:#64748b}.amount-val{font-size:32px;font-weight:700;color:#1B4D2E;margin-top:6px}table{width:100%;border-collapse:collapse;margin-top:16px}td{padding:12px 0;border-bottom:1px solid #e5e7eb;font-size:14px}td.label{color:#64748b;width:40%}td.val{font-weight:600;text-align:right}.footer{margin-top:36px;font-size:12px;color:#64748b;line-height:1.6}</style>',
-      '</head><body>',
-      '<div class="header"><div><div class="brand">AUREVIA</div><div class="sub">SWISS PRIVATE BANK · USD</div></div><span class="badge">SETTLED · CONFIRMED</span></div>',
-      '<div class="amount-box"><div class="amount-label">' + (isCredit ? 'Incoming USD Credit Settlement' : 'Outgoing USD Debit Settlement') + '</div>',
-      '<div class="amount-val">' + (isCredit ? '+' : '-') + amountStr + '</div></div>',
-      '<table>',
-      '<tr><td class="label">Transaction Reference</td><td class="val">' + tx.reference + '</td></tr>',
-      '<tr><td class="label">Account Holder</td><td class="val">' + holderName + '</td></tr>',
-      '<tr><td class="label">Account Number</td><td class="val">' + (selected?.account_number || '1029384756') + ' (USD)</td></tr>',
-      '<tr><td class="label">Transaction Type</td><td class="val">' + tx.kind.replace(/_/g, ' ').toUpperCase() + '</td></tr>',
-      '<tr><td class="label">Description / Counterparty</td><td class="val">' + tx.description + '</td></tr>',
-      '<tr><td class="label">Settlement Date (UTC)</td><td class="val">' + new Date(tx.created_at).toUTCString() + '</td></tr>',
-      '<tr><td class="label">Resulting Ledger Balance</td><td class="val">' + balStr + '</td></tr>',
-      '</table>',
-      '<div class="footer">This official electronic settlement advice is issued from the authoritative USD ledger of Aurevia Swiss Private Bank (SWIFT: AURVCHZZXXX). No signature is required.</div>',
-      '<script>window.onload=function(){window.print();};</script></body></html>',
-    ].join('');
-
-    win.document.write(html);
-    win.document.close();
-  };
-
+                                                                                                                                                                                  const printReceipt = (tx: Transaction) => {
+                                                                                                                                                                                      const holderName =
+                                                                                                                                                                                            profiles.data?.find((p) => p.user_id === user?.id)?.full_name || user?.username || 'Client';
+                                                                                                                                                                                                const win = window.open('', '_blank', 'width=540,height=820');
+                                                                                                                                                                                                    if (!win) {
+                                                                                                                                                                                                          toast.error('Please allow pop-ups to print your bank receipt.');
+                                                                                                                                                                                                                return;
+                                                                                                                                                                                                                    }
+                                                                                                                                                                                                                        const html = buildAureviaReceiptHtml({
+                                                                                                                                                                                                                              tx,
+                                                                                                                                                                                                                                    holderName,
+                                                                                                                                                                                                                                          accountNumber: selected?.account_number || '1029384756',
+                                                                                                                                                                                                                                              });
+                                                                                                                                                                                                                                                  win.document.write(html);
+                                                                                                                                                                                                                                                      win.document.close();
+                                                                                                                                                                                                                                                        };
+                                                                                                                                                                                                                                                        
   return (
     <div className="space-y-6">
       <PageHeading
